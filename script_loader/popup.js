@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
           Array.isArray(entry)
           && entry.length === 2
           && typeof entry[0] === 'string'
-          && ['can-apply', 'cannot-apply'].includes(entry[1])
+          && ['can-apply', 'cannot-apply', 'applied'].includes(entry[1])
         )
       );
     }

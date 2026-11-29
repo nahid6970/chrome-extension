@@ -39,7 +39,15 @@
   function getStatus(groupKey) {
     if (applyStatuses[groupKey] === 'cannot-apply') return 'cannot-apply';
     if (applyStatuses[groupKey] === 'can-apply') return 'can-apply';
+    if (applyStatuses[groupKey] === 'applied') return 'applied';
     return 'unmarked';
+  }
+
+  function getStatusLabel(status) {
+    if (status === 'cannot-apply') return 'Cannot apply';
+    if (status === 'can-apply') return 'Can apply';
+    if (status === 'applied') return 'Applied';
+    return 'No status set';
   }
 
   function collectGroups() {
@@ -98,7 +106,7 @@
       button.appendChild(label);
       const status = getStatus(group.key);
       button.dataset.status = status;
-      const statusLabel = status === 'unmarked' ? 'No status set' : status === 'cannot-apply' ? 'Cannot apply' : 'Can apply';
+      const statusLabel = getStatusLabel(status);
       button.title = `${group.label} · ${statusLabel} · Right-click to change status`;
       button.setAttribute('aria-label', `Go to ${group.label}. ${statusLabel}. Right-click to change status.`);
       button.addEventListener('click', () => jumpToCircular(index));
@@ -119,7 +127,7 @@
       const group = groups[index];
       const status = getStatus(group.key);
       button.dataset.status = status;
-      const statusLabel = status === 'unmarked' ? 'No status set' : status === 'cannot-apply' ? 'Cannot apply' : 'Can apply';
+      const statusLabel = getStatusLabel(status);
       button.title = `${group.label} · ${statusLabel} · Right-click to change status`;
       button.setAttribute('aria-label', `Go to ${group.label}. ${statusLabel}. Right-click to change status.`);
       if (index === currentGroupIndex) button.setAttribute('aria-current', 'location');
@@ -202,7 +210,7 @@
   function openStatusMenu(statusKey, clientX, clientY) {
     if (!statusMenu) return;
     pendingStatusKey = statusKey;
-    const maxLeft = Math.max(8, window.innerWidth - 104);
+    const maxLeft = Math.max(8, window.innerWidth - 136);
     const maxTop = Math.max(8, window.innerHeight - 56);
     statusMenu.style.left = `${Math.min(Math.max(8, clientX), maxLeft)}px`;
     statusMenu.style.top = `${Math.min(Math.max(8, clientY), maxTop)}px`;
@@ -302,12 +310,15 @@
         .circular-label { flex: 1; }
         .circular-item[data-status="unmarked"]:hover { background: rgba(22,119,200,.42); }
         .circular-item[data-status="unmarked"][aria-current="location"] { background: #1677c8; color: white; }
-        .circular-item[data-status="can-apply"] { background: #16452f; color: #e0ffec; }
+        .circular-item[data-status="can-apply"] { background: #5a3b12; color: #ffe5b3; }
+        .circular-item[data-status="applied"] { background: #16452f; color: #e0ffec; }
         .circular-item[data-status="cannot-apply"] { background: #4b292c; color: #f1c9cb; }
         .circular-item[data-status="cannot-apply"] .circular-label { text-decoration: line-through; text-decoration-thickness: 1px; }
         .circular-item[data-status="can-apply"]:hover,
+        .circular-item[data-status="applied"]:hover,
         .circular-item[data-status="cannot-apply"]:hover { filter: brightness(1.2); }
         .circular-item[data-status="can-apply"][aria-current="location"],
+        .circular-item[data-status="applied"][aria-current="location"],
         .circular-item[data-status="cannot-apply"][aria-current="location"] { box-shadow: inset 0 0 0 1px #75baff; }
         .circular-item:focus-visible { outline: 2px solid white; outline-offset: 1px; }
         .controls::-webkit-scrollbar { width: 6px; }
@@ -342,15 +353,17 @@
         }
         .status-choice:hover, .status-choice[aria-checked="true"] { background: rgba(255,255,255,.14); }
         .status-choice:focus-visible { outline: 2px solid #75baff; }
-        .status-choice[data-status="can-apply"] { color: #67df98; background-color: rgba(42,126,75,.22); }
+        .status-choice[data-status="can-apply"] { color: #ffc266; background-color: rgba(176,105,20,.22); }
+        .status-choice[data-status="applied"] { color: #67df98; background-color: rgba(42,126,75,.22); }
         .status-choice[data-status="cannot-apply"] { color: #f09a9f; background-color: rgba(142,53,59,.24); }
       </style>
       <nav class="controls" id="circular-photo-controls" aria-label="Job circulars">
         <div class="circular-list" id="circular-name-list"></div>
       </nav>
       <div id="circular-status-menu" role="menu" aria-label="Set application status" hidden>
-        <button class="status-choice" id="status-can-apply" type="button" role="menuitemradio" aria-label="Can apply" title="Can apply" aria-checked="false" data-status="can-apply">✓</button>
         <button class="status-choice" id="status-cannot-apply" type="button" role="menuitemradio" aria-label="Cannot apply" title="Cannot apply" aria-checked="false" data-status="cannot-apply">×</button>
+        <button class="status-choice" id="status-can-apply" type="button" role="menuitemradio" aria-label="Can apply" title="Can apply" aria-checked="false" data-status="can-apply">!</button>
+        <button class="status-choice" id="status-applied" type="button" role="menuitemradio" aria-label="Applied" title="Applied" aria-checked="false" data-status="applied">✓</button>
       </div>
     `;
 
@@ -358,6 +371,7 @@
     statusMenu = shadow.getElementById('circular-status-menu');
     shadow.getElementById('status-can-apply').addEventListener('click', () => setCircularStatus('can-apply'));
     shadow.getElementById('status-cannot-apply').addEventListener('click', () => setCircularStatus('cannot-apply'));
+    shadow.getElementById('status-applied').addEventListener('click', () => setCircularStatus('applied'));
     document.addEventListener('pointerdown', onStatusMenuPointerDown, true);
     document.addEventListener('keydown', onStatusMenuKeyDown, true);
     document.documentElement.appendChild(host);

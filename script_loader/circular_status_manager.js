@@ -76,7 +76,8 @@ document.addEventListener('DOMContentLoaded', () => {
       badge.dataset.testid = 'saved-status-value';
       badge.textContent = entry.status === 'cannot-apply'
         ? '✕ Cannot apply'
-        : entry.status === 'can-apply' ? '✓ Can apply' : entry.status;
+        : entry.status === 'can-apply' ? '! Can apply'
+          : entry.status === 'applied' ? '✓ Applied' : entry.status;
 
       const removeButton = document.createElement('button');
       removeButton.type = 'button';
