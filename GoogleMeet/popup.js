@@ -54,7 +54,7 @@ function render(state) {
   meetingList.replaceChildren();
   emptyState.hidden = meetings.length > 0 || activeMeetings.length > 0;
   const displayedMeetings = [
-    ...activeMeetings.map((meeting) => ({ ...meeting, isLive: true })),
+    ...Object.entries(state.activeMeetings || {}).map(([tabId, meeting]) => ({ ...meeting, tabId: Number(tabId), isLive: true })),
     ...meetings.slice(0, 30)
   ];
   for (const meeting of displayedMeetings) {
@@ -76,6 +76,18 @@ function render(state) {
       : formatDuration(meeting.durationMs);
     meta.append(date, duration);
     card.append(name, meta);
+    if (meeting.isLive) {
+      const stop = document.createElement('button');
+      stop.type = 'button';
+      stop.className = 'stop-meeting';
+      stop.textContent = 'Stop tracking';
+      stop.setAttribute('aria-label', `Stop tracking ${meeting.meetingName || 'Google Meet'}`);
+      stop.addEventListener('click', () => {
+        stop.disabled = true;
+        chrome.runtime.sendMessage({ action: 'stopMeeting', tabId: meeting.tabId }, () => refresh());
+      });
+      card.append(stop);
+    }
     meetingList.append(card);
   }
   const syncStatus = document.getElementById('sync-status');

@@ -4,7 +4,7 @@ const EXTENSION_NAME = 'google_meet_timesheet';
 const MAX_MEETINGS = 5000;
 
 async function readState() {
-  return chrome.storage.local.get({ meetings: [], activeMeetings: {} });
+  return chrome.storage.local.get({ meetings: [], activeMeetings: {}, stoppedTabs: {} });
 }
 
 async function saveState(meetings, activeMeetings) {
@@ -70,13 +70,36 @@ async function finalize(tabId, endedAt = Date.now()) {
   await syncMeetings(normalizedMeetings);
 }
 
+async function reconcileOpenTabs() {
+  const { meetings, activeMeetings, stoppedTabs } = await readState();
+  const tabs = await chrome.tabs.query({});
+  const openIds = new Set(tabs.filter((tab) => tab.url && /^https:\/\/meet\.google\.com\//i.test(tab.url)).map((tab) => String(tab.id)));
+  let changed = false;
+  for (const key of Object.keys(activeMeetings)) {
+    if (!openIds.has(key)) {
+      const session = activeMeetings[key];
+      meetings.unshift({ ...session, endedAt: Math.max(Date.now(), session.startedAt), durationMs: Math.max(0, Date.now() - session.startedAt) });
+      delete activeMeetings[key];
+      delete stoppedTabs[key];
+      changed = true;
+    }
+  }
+  if (changed) {
+    const normalized = collapseOverlappingSessions(meetings).slice(0, MAX_MEETINGS);
+    await saveState(normalized, activeMeetings);
+    await chrome.storage.local.set({ stoppedTabs });
+    await syncMeetings(normalized);
+  }
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
     const tabId = sender.tab?.id;
     if (message.action === 'meetingState' && tabId !== undefined) {
-      const { meetings, activeMeetings } = await readState();
+      const { meetings, activeMeetings, stoppedTabs } = await readState();
       const key = String(tabId);
       if (message.active) {
+        if (stoppedTabs[key]) { sendResponse({ success: true, stopped: true }); return; }
         const existing = activeMeetings[key];
         activeMeetings[key] = existing ? {
           ...existing,
@@ -92,6 +115,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else {
         await finalize(tabId, message.observedAt);
       }
+      sendResponse({ success: true });
+    } else if (message.action === 'stopMeeting' && Number.isInteger(message.tabId)) {
+      const { activeMeetings, stoppedTabs } = await readState();
+      const key = String(message.tabId);
+      stoppedTabs[key] = true;
+      await chrome.storage.local.set({ stoppedTabs });
+      await finalize(message.tabId);
       sendResponse({ success: true });
     } else if (message.action === 'meetingTabClosing' && tabId !== undefined) {
       await finalize(tabId, message.observedAt);
@@ -123,4 +153,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => { finalize(tabId).catch(console.error); });
+chrome.tabs.onRemoved.addListener((tabId) => {
+  chrome.storage.local.get({ stoppedTabs: {} }, ({ stoppedTabs }) => {
+    delete stoppedTabs[String(tabId)];
+    chrome.storage.local.set({ stoppedTabs });
+  });
+  finalize(tabId).catch(console.error);
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url) chrome.storage.local.get({ stoppedTabs: {} }, ({ stoppedTabs }) => {
+    delete stoppedTabs[String(tabId)];
+    chrome.storage.local.set({ stoppedTabs });
+  });
+});
+chrome.runtime.onStartup.addListener(() => { reconcileOpenTabs().catch(console.error); });
+chrome.runtime.onInstalled.addListener(() => { reconcileOpenTabs().catch(console.error); });
+reconcileOpenTabs().catch(console.error);

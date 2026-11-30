@@ -6,15 +6,9 @@
   let transitionTimer = null;
 
   function isInMeeting() {
-    const labels = [...document.querySelectorAll('[aria-label]')]
-      .map((element) => (element.getAttribute('aria-label') || '').toLowerCase());
-    const hasLeaveControl = labels.some((label) =>
-      /leave call|end call|hang up|leave meeting/.test(label));
-    const hasMeetingSurface = Boolean(
-      document.querySelector('[data-call-ended="false"], [jsname="Qx7uuf"], [data-meeting-title]') ||
-      document.querySelector('[data-is-muted], [data-self-name]')
-    );
-    return hasLeaveControl || hasMeetingSurface;
+    // Treat a Meet room tab as active for its full lifetime, even if Meet rerenders
+    // or hides its call controls. The room code is the final path segment.
+    return /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/i.test(location.pathname);
   }
 
   function getMeetingName() {
