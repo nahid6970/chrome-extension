@@ -32,12 +32,13 @@
     if (event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
 
     // Find the closest anchor tag
-    const link = event.target.closest('a');
+    const link = event.target instanceof Element ? event.target.closest('a') : null;
+    const rawHref = link?.getAttribute('href') || '';
 
     // Basic validation for the link itself
     if (link && link.href && 
         !link.href.startsWith('javascript:') && 
-        !link.getAttribute('href').startsWith('#') &&
+        !rawHref.startsWith('#') &&
         link.target !== '_blank') {
       
       // Check whitelist (synchronously using the cached value)
@@ -51,7 +52,7 @@
         event.stopImmediatePropagation();
         
         // 3. Open in a new tab
-        window.open(link.href, '_blank');
+        chrome.runtime.sendMessage({ type: 'OPEN_LINK_NEW_TAB', url: link.href });
         
         console.log('Script: Opening link in new tab and suppressing effects (Whitelisted):', link.href);
       }

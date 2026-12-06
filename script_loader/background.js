@@ -239,6 +239,27 @@ chrome.commands.onCommand.addListener((command) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'OPEN_LINK_NEW_TAB') {
+    let url;
+    try {
+      url = new URL(message.url);
+    } catch {
+      sendResponse({ ok: false, error: 'Invalid link URL.' });
+      return;
+    }
+
+    if (!['http:', 'https:', 'file:'].includes(url.protocol)) {
+      sendResponse({ ok: false, error: 'Unsupported link protocol.' });
+      return;
+    }
+
+    chrome.tabs.create({ url: url.href }, () => {
+      const error = chrome.runtime.lastError;
+      sendResponse({ ok: !error, error: error?.message });
+    });
+    return true;
+  }
+
   if (message?.action === 'saveToConvex') {
     saveSettingsToConvex(message.data).then(sendResponse);
     return true;

@@ -433,7 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
       
       chrome.storage.local.set({ enabledScripts }, () => {
         console.log(`Script ${scriptPath} ${newState ? 'enabled' : 'disabled'}`);
-        if (newState && scriptPath === 'user_scripts/force_visible_cursor.js') {
+        if (newState && ['user_scripts/force_visible_cursor.js', 'user_scripts/open_links_in_new_tab.js'].includes(scriptPath)) {
           chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const tab = tabs[0];
             if (!tab?.id || !/^https?:/.test(tab.url || '')) return;
