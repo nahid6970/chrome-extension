@@ -12,6 +12,52 @@ export const getAttachmentUrl = query({
   handler: async (ctx, args) => await ctx.storage.getUrl(args.storageId),
 });
 
+export const recordCellImageUpload = mutation({
+  args: {
+    storageId: v.id("_storage"),
+    name: v.string(),
+    contentType: v.string(),
+    size: v.number(),
+  },
+  handler: async (ctx, args) => {
+    return await ctx.db.insert("cellImageUploads", {
+      ...args,
+      uploadedAt: Date.now(),
+    });
+  },
+});
+
+export const listCellImageUploads = query({
+  args: {},
+  handler: async (ctx) => {
+    const uploads = await ctx.db
+      .query("cellImageUploads")
+      .withIndex("by_uploadedAt")
+      .order("desc")
+      .take(200);
+    return await Promise.all(
+      uploads.map(async (upload) => ({
+        ...upload,
+        url: await ctx.storage.getUrl(upload.storageId),
+      })),
+    );
+  },
+});
+
+export const deleteCellImageUpload = mutation({
+  args: { storageId: v.id("_storage") },
+  handler: async (ctx, args) => {
+    const upload = await ctx.db
+      .query("cellImageUploads")
+      .withIndex("by_storageId", (q) => q.eq("storageId", args.storageId))
+      .first();
+    if (!upload) return { success: false, reason: "not_found" };
+    await ctx.storage.delete(args.storageId);
+    await ctx.db.delete(upload._id);
+    return { success: true };
+  },
+});
+
 function attachmentStorageIds(data: any): Set<string> {
   const ids = new Set<string>();
   for (const tab of data?.savedTabs ?? []) {
