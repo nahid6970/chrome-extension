@@ -5,10 +5,27 @@
   let lastName = '';
   let transitionTimer = null;
 
+  let sending = false;
+
+  function getMeetingKey(urlString) {
+    if (!urlString) return null;
+    try {
+      const url = new URL(urlString);
+      if (!/^meet\.google\.com$/i.test(url.hostname)) return null;
+      const codeMatch = url.pathname.match(/\/([a-z]{3}-[a-z]{4}-[a-z]{3})\/?$/i);
+      if (codeMatch) return codeMatch[1].toLowerCase();
+      const lookupMatch = url.pathname.match(/\/lookup\/([^/]+)\/?$/i);
+      if (lookupMatch) return `lookup:${lookupMatch[1].toLowerCase()}`;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
   function isInMeeting() {
     // Treat a Meet room tab as active for its full lifetime, even if Meet rerenders
-    // or hides its call controls. The room code is the final path segment.
-    return /^\/[a-z]{3}-[a-z]{4}-[a-z]{3}\/?$/i.test(location.pathname);
+    // or hides its call controls. Handles /abc-defg-hij, /u/0/abc-defg-hij, /lookup/...
+    return Boolean(getMeetingKey(location.href));
   }
 
   function getMeetingName() {
@@ -17,9 +34,9 @@
     if (headingName && headingName.length < 180) return headingName;
 
     const title = (document.title || '').replace(/\s*[-–|]\s*Google Meet\s*$/i, '').trim();
-    if (title && !/^meet\s*[-–|]/i.test(title)) return title;
-    const code = location.pathname.match(/\/([a-z]{3}-[a-z]{4}-[a-z]{3})/i)?.[1];
-    return code ? `Google Meet (${code})` : 'Google Meet';
+    if (title && !/^meet\s*[-–|]/i.test(title) && !/^google meet$/i.test(title)) return title;
+    const key = getMeetingKey(location.href);
+    return key && !key.startsWith('lookup:') ? `Google Meet (${key})` : 'Google Meet';
   }
 
   function report() {
@@ -29,22 +46,32 @@
       candidateActive = active;
       candidateSince = Date.now();
       clearTimeout(transitionTimer);
-      // Meet's controls can briefly disappear while its call UI rerenders.
-      transitionTimer = setTimeout(report, active ? 4000 : 12000);
-      return;
+      if (!active) {
+        // Meet's controls/URL can briefly transition while its call UI rerenders.
+        transitionTimer = setTimeout(report, 12000);
+        return;
+      }
     }
 
-    const requiredStableMs = active ? 4000 : 12000;
-    if (active !== previousActive && Date.now() - candidateSince < requiredStableMs) {
+    if (!active && active !== previousActive && Date.now() - candidateSince < 12000) {
       clearTimeout(transitionTimer);
-      transitionTimer = setTimeout(report, requiredStableMs - (Date.now() - candidateSince));
+      transitionTimer = setTimeout(report, 12000 - (Date.now() - candidateSince));
       return;
     }
 
-    if (active !== previousActive || (active && name !== lastName)) {
-      previousActive = active;
-      lastName = name;
-      chrome.runtime.sendMessage({ action: 'meetingState', active, name, url: location.href, observedAt: Date.now() }).catch(() => {});
+    if (!sending && (active !== previousActive || (active && name !== lastName))) {
+      sending = true;
+      chrome.runtime.sendMessage({ action: 'meetingState', active, name, url: location.href, observedAt: Date.now() })
+        .then((response) => {
+          if (response?.success) {
+            previousActive = active;
+            lastName = name;
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          sending = false;
+        });
     }
   }
 
@@ -56,7 +83,7 @@
     attributeFilter: ['aria-label', 'data-meeting-title', 'data-call-ended']
   });
   setInterval(report, 5000);
-  window.addEventListener('beforeunload', () => {
-    chrome.runtime.sendMessage({ action: 'meetingTabClosing', observedAt: Date.now() }).catch(() => {});
-  });
+  window.addEventListener('pageshow', report);
+  window.addEventListener('popstate', report);
+  window.addEventListener('hashchange', report);
 })();

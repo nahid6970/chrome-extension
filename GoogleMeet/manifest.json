@@ -9,7 +9,7 @@
   "content_scripts": [{
     "matches": ["https://meet.google.com/*"],
     "js": ["content.js"],
-    "run_at": "document_idle"
+    "run_at": "document_start"
   }],
   "action": { "default_title": "Meet Timesheet", "default_popup": "popup.html" }
 }
