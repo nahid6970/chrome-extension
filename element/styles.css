@@ -10,7 +10,7 @@
   font-family: 'JetBrains Mono', 'Consolas', monospace;
   font-size: 12px;
   border: 1px solid #3b82f6;
-  border-radius: 8px;
+  border-radius: 0;
   box-shadow: 0 8px 32px rgba(0,0,0,0.6);
   z-index: 2147483647;
   user-select: text;
@@ -24,7 +24,7 @@
   background: #181825;
   border-bottom: 1px solid #313244;
   cursor: move;
-  border-radius: 8px 8px 0 0;
+  border-radius: 0;
   font-weight: bold;
   font-size: 13px;
 }
@@ -129,3 +129,4 @@
   border-color: #3b82f6;
   color: #fff;
 }
+
