@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "StyleAgent — Live CSS & Local Agent Bridge",
+  "version": "1.0.0",
+  "description": "Stylebot-like live per-site CSS editor with a local WebSocket/HTTP bridge so your local AI agents can inspect the page, capture screenshots, edit CSS, and save rules per website.",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "StyleAgent",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}
